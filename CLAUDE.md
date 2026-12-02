@@ -4,10 +4,10 @@
 - **Backend**: FastAPI + SQLAlchemy 2 async + PostgreSQL (asyncpg)
 - **Frontend**: SvelteKit 2 + Svelte 5 + Tailwind CSS
 - **Testes E2E**: Playwright + pytest (`football-e2e/`)
-- **Jogos (games.thiagotn.com)**: app estático separado em `games/` (SvelteKit + adapter-static, PWA por jogo) — ver `games/CLAUDE.md`
+- **Jogos (games.thiagotn.com)**: fora deste repo desde 2026-12 — vivem em `github.com/thiagotn/games` (código, E2E e PRDs 053–060). Aqui sobraram só os redirects 301 de `/games`, `/paciencia` e `/tetris` no `football-frontend`
 
 > **Estado corrente do código** (rotas, routers, próxima migration, componentes disponíveis):
-> consulte `football-api/CLAUDE.md` e `football-frontend/CLAUDE.md` (e `games/CLAUDE.md` para jogos) antes de implementar qualquer feature.
+> consulte `football-api/CLAUDE.md` e `football-frontend/CLAUDE.md` antes de implementar qualquer feature.
 
 ---
 

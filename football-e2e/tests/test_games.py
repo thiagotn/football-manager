@@ -5,8 +5,7 @@ Paciência, Tetris 3D e Enche Aí! vivem em games.thiagotn.com. No rachao.app
 sobraram três redirects permanentes, para não quebrar link salvo nem PWA
 instalado; o item Conta › Passatempo passou a apontar direto para o hub.
 
-Os testes do jogo em si estão em `test_paciencia.py`, `test_tetris.py` e
-`test_enche_ai.py`, que rodam contra o app `games/`.
+Os testes dos jogos em si estão no repositório `thiagotn/games` (`e2e/tests/`).
 """
 
 import pytest
