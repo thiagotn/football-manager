@@ -12,6 +12,30 @@ export function playerDisplayName(name, nickname) {
   return nick ? `${firstName} (${nick})` : firstName;
 }
 
+/**
+ * Picks which pending attendances go in the shared WhatsApp list: players who
+ * played most recently in the group come first (`last_played_at` desc, never
+ * played last), ties keep the incoming order (alphabetical from the API).
+ *
+ * @template T
+ * @param {(T & { last_played_at?: string | null })[]} pending
+ * @param {number} [limit]
+ * @returns {{ shown: T[], hiddenCount: number }} up to `limit` entries, plus how many were left out
+ */
+export function pickRecentPending(pending, limit = 20) {
+  const sorted = pending
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => {
+      const dx = x.a.last_played_at ?? '';
+      const dy = y.a.last_played_at ?? '';
+      if (dx !== dy) return dx < dy ? 1 : -1;
+      return x.i - y.i;
+    })
+    .map(({ a }) => a);
+  const shown = sorted.slice(0, limit);
+  return { shown, hiddenCount: sorted.length - shown.length };
+}
+
 export function formatDate(dateStr, locale = 'pt-BR') {
   if (!dateStr) return '';
   const d = new Date(dateStr + 'T00:00:00');

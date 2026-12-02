@@ -195,3 +195,72 @@ func TestMatches_GetPublicMatch_NotFound(t *testing.T) {
 	r := apiCall(t, srv, http.MethodGet, "/api/v2/matches/public/nonexistent-hash", "", nil)
 	assert.Equal(t, http.StatusNotFound, r.Code)
 }
+
+// last_played_at is the date of the player's most recent earlier confirmed match
+// in the same group: confirmations in other groups and non-confirmed statuses
+// don't count, and it is null when the player has no earlier match there.
+func TestMatches_GetPublicMatch_LastPlayedAt(t *testing.T) {
+	srv := newTestServer(t)
+	player := registerAndLogin(t, srv, "Last Played Player")
+	// The free plan allows one group per owner, so the second group belongs
+	// to someone else and the player joins it as a member.
+	otherOwner := registerAndLogin(t, srv, "Last Played Other Owner")
+
+	newGroup := func(owner testPlayer, name string) string {
+		r := apiCall(t, srv, http.MethodPost, "/api/v2/groups", owner.Token,
+			map[string]any{"name": name})
+		require.Equal(t, http.StatusCreated, r.Code)
+		id, _ := r.Body["id"].(string)
+		registerGroupCleanup(t, id)
+		return id
+	}
+	// newMatch creates a match and optionally sets the player's attendance,
+	// returning the match hash.
+	newMatch := func(owner testPlayer, groupID, date, status string) string {
+		r := apiCall(t, srv, http.MethodPost,
+			"/api/v2/groups/"+groupID+"/matches", owner.Token,
+			map[string]any{"match_date": date, "start_time": "20:00", "location": "Quadra Recente"})
+		require.Equal(t, http.StatusCreated, r.Code)
+		matchID, _ := r.Body["id"].(string)
+		hash, _ := r.Body["hash"].(string)
+		if status != "" {
+			a := apiCall(t, srv, http.MethodPost,
+				"/api/v2/groups/"+groupID+"/matches/"+matchID+"/attendance", owner.Token,
+				map[string]any{"player_id": player.ID, "status": status})
+			require.Equal(t, http.StatusOK, a.Code, "set attendance: %v", a.Body)
+		}
+		return hash
+	}
+	lastPlayedAt := func(hash string) any {
+		r := apiCall(t, srv, http.MethodGet, "/api/v2/matches/public/"+hash, "", nil)
+		require.Equal(t, http.StatusOK, r.Code)
+		atts, _ := r.Body["attendances"].([]any)
+		for _, raw := range atts {
+			att, _ := raw.(map[string]any)
+			p, _ := att["player"].(map[string]any)
+			if p["id"] == player.ID {
+				v, present := att["last_played_at"]
+				require.True(t, present, "last_played_at key missing: %v", att)
+				return v
+			}
+		}
+		t.Fatalf("player attendance not found in match %s: %v", hash, r.Body)
+		return nil
+	}
+
+	groupID := newGroup(player, "Last Played Group")
+	otherGroupID := newGroup(otherOwner, "Last Played Other Group")
+	r := apiCall(t, srv, http.MethodPost, "/api/v2/groups/"+otherGroupID+"/members", otherOwner.Token,
+		map[string]any{"player_id": player.ID})
+	require.Contains(t, []int{http.StatusOK, http.StatusCreated}, r.Code, "add member: %v", r.Body)
+
+	first := newMatch(player, groupID, "2031-06-01", "confirmed")
+	newMatch(player, groupID, "2031-06-08", "confirmed")
+	newMatch(player, groupID, "2031-06-15", "declined")           // declined: doesn't count
+	newMatch(otherOwner, otherGroupID, "2031-06-20", "confirmed") // other group: doesn't count
+	current := newMatch(player, groupID, "2031-06-22", "")
+	newMatch(player, groupID, "2031-06-29", "confirmed") // later than current: doesn't count
+
+	assert.Nil(t, lastPlayedAt(first), "no earlier match in the group")
+	assert.Equal(t, "2031-06-08", lastPlayedAt(current))
+}

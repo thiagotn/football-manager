@@ -46,6 +46,9 @@ type AttendanceWithPlayer struct {
 	PlayerRole      string    `json:"player_role"`
 	Position        string    `json:"position"`       // from group_members
 	GroupNickname   *string   `json:"group_nickname"` // from group_members
+	// LastPlayedAt is the date ("YYYY-MM-DD") of the most recent earlier match
+	// of the same group in which the player was confirmed; nil if never.
+	LastPlayedAt *string `json:"last_played_at"`
 }
 
 // DiscoverMatch is a match row for the discover feed.
@@ -373,7 +376,14 @@ func GetAttendancesForMatch(ctx context.Context, pool *pgxpool.Pool, matchID uui
 			a.id, a.match_id, a.player_id, a.status::TEXT, a.updated_at,
 			p.name, p.nickname, p.avatar_url, p.role::TEXT,
 			COALESCE(gm.position, 'mei'),
-			gm.nickname
+			gm.nickname,
+			(SELECT MAX(m2.match_date)::TEXT
+			   FROM attendances a2
+			   JOIN matches m2 ON m2.id = a2.match_id
+			  WHERE a2.player_id = a.player_id
+			    AND m2.group_id = m.group_id
+			    AND m2.match_date < m.match_date
+			    AND a2.status = 'confirmed') AS last_played_at
 		FROM attendances a
 		JOIN players p ON p.id = a.player_id
 		JOIN matches m ON m.id = a.match_id
@@ -391,7 +401,7 @@ func GetAttendancesForMatch(ctx context.Context, pool *pgxpool.Pool, matchID uui
 		if err := rows.Scan(
 			&a.ID, &a.MatchID, &a.PlayerID, &a.Status, &a.UpdatedAt,
 			&a.PlayerName, &a.PlayerNickname, &a.PlayerAvatarURL, &a.PlayerRole,
-			&a.Position, &a.GroupNickname,
+			&a.Position, &a.GroupNickname, &a.LastPlayedAt,
 		); err != nil {
 			return nil, err
 		}

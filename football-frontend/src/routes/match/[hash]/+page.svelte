@@ -15,7 +15,7 @@
   import VoteResults from '$lib/components/VoteResults.svelte';
   import WaitlistModal from '$lib/components/WaitlistModal.svelte';
   import TeamDrawStrategyModal from '$lib/components/TeamDrawStrategyModal.svelte';
-  import { relativeDate, playerDisplayName, nativeShare } from '$lib/utils.js';
+  import { relativeDate, playerDisplayName, nativeShare, pickRecentPending } from '$lib/utils.js';
   import { t, locale } from '$lib/i18n';
   import { POS_ABBR, POS_COLOR_CLASSES, type Position } from '$lib/team-builder';
 
@@ -273,8 +273,9 @@
     const declinedList = match.declined_count > 0
       ? declined.map(a => `- ${playerDisplayName(a.player.name, a.nickname ?? a.player.nickname)}`).join('\n')
       : $t('match.share_none');
+    const { shown: pendingShown, hiddenCount: pendingHidden } = pickRecentPending<Attendance>(pending);
     const pendingList = match.pending_count > 0
-      ? pending.map(a => `- ${playerDisplayName(a.player.name, a.nickname ?? a.player.nickname)}`).join('\n')
+      ? pendingShown.map(a => `- ${playerDisplayName(a.player.name, a.nickname ?? a.player.nickname)}`).join('\n')
       : $t('match.share_none');
     const confirmedHeader = match.max_players
       ? $t('match.share_confirmed_header_max').replace('{n}', String(match.confirmed_count)).replace('{max}', String(match.max_players))
@@ -293,6 +294,7 @@
       '',
       $t('match.share_pending').replace('{n}', String(match.pending_count)),
       pendingList,
+      ...(pendingHidden > 0 ? [$t('match.share_pending_more').replace('{n}', String(pendingHidden))] : []),
       '',
       window.location.href,
     ];

@@ -183,6 +183,7 @@ type attendanceResp struct {
 	UpdatedAt     interface{}          `json:"updated_at"`
 	Position      string               `json:"position"`
 	GroupNickname *string              `json:"group_nickname"`
+	LastPlayedAt  *string              `json:"last_played_at"`
 }
 
 type matchDetailResp struct {
@@ -232,6 +233,7 @@ func buildAttendanceResp(a db.AttendanceWithPlayer) attendanceResp {
 		UpdatedAt:     a.UpdatedAt,
 		Position:      a.Position,
 		GroupNickname: a.GroupNickname,
+		LastPlayedAt:  a.LastPlayedAt,
 	}
 }
 

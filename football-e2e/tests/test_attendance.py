@@ -37,7 +37,7 @@ def test_pagina_da_partida_exibe_contagem_de_confirmados(page: Page, match_url: 
 
 def test_pagina_da_partida_exibe_botao_whatsapp(page: Page, match_url: str):
     page.goto(match_url)
-    expect(page.get_by_role("link", name="Compartilhar no WhatsApp")).to_be_visible()
+    expect(MatchPage(page).share_whatsapp_button()).to_be_visible()
 
 
 def test_pagina_da_partida_exibe_botao_copiar_link(page: Page, match_url: str):

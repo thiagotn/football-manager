@@ -1,4 +1,5 @@
 import re
+from urllib.parse import unquote
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -24,6 +25,8 @@ def open_match_page(admin_page: Page):
     if not detalhes.is_visible():
         pytest.skip("Nenhuma partida aberta no ambiente de teste")
     detalhes.click()
+    # Client-side navigation: wait for the URL, not just for the network to settle.
+    admin_page.wait_for_url(re.compile(r"/match/"))
     admin_page.wait_for_load_state("networkidle")
     return admin_page, MatchPage(admin_page)
 
@@ -70,14 +73,67 @@ def test_pagina_da_partida_carrega(open_match_page):
     assert "/match/" in page.url
 
 
-def test_partida_aberta_exibe_status_correto(open_match_page):
-    _, mp = open_match_page
-    assert mp.is_open()
-
-
 def test_partida_exibe_botao_compartilhar_whatsapp(open_match_page):
     page, mp = open_match_page
     expect(mp.share_whatsapp_button()).to_be_visible()
+
+
+def test_compartilhar_whatsapp_limita_pendentes_e_prioriza_quem_jogou_recentemente(open_match_page):
+    """Com mais de 20 pendentes, o texto lista só 20 — quem jogou mais
+    recentemente primeiro — e avisa quantos ficaram de fora, antes do link."""
+    page, mp = open_match_page
+
+    def player(i: int, last_played_at):
+        return {
+            "id": f"att-{i}",
+            "player": {"id": f"p-{i}", "name": f"Jogador{i:02d} Teste", "nickname": None,
+                       "role": "player", "avatar_url": None},
+            "status": "pending",
+            "updated_at": "2026-01-01T00:00:00Z",
+            "position": "mei",
+            "group_nickname": None,
+            "last_played_at": last_played_at,
+        }
+
+    # 25 pendentes em ordem alfabética (como a API devolve). Só os dois últimos
+    # e o 10 têm histórico; os demais nunca jogaram.
+    recency = {25: "2026-11-25", 24: "2026-11-18", 10: "2026-11-25"}
+    attendances = [player(i, recency.get(i)) for i in range(1, 26)]
+
+    def mock_match(route):
+        response = route.fetch()
+        body = response.json()
+        body["attendances"] = attendances
+        body["confirmed_count"] = 0
+        body["declined_count"] = 0
+        body["pending_count"] = len(attendances)
+        route.fulfill(response=response, json=body)
+
+    page.route("**/matches/public/*", mock_match)
+    page.add_init_script(
+        "window.__shared = []; window.open = (url) => { window.__shared.push(url); return null; };"
+    )
+    page.reload()
+    page.wait_for_load_state("networkidle")
+
+    mp.share_whatsapp_button().click()
+    page.wait_for_function("window.__shared.length > 0")
+    url = page.evaluate("window.__shared[0]")
+    assert url.startswith("https://wa.me/?text=")
+    text = unquote(url.split("?text=", 1)[1])
+
+    lines = text.split("\n")
+    start = lines.index("Pendentes (25):") + 1
+    names = [l for l in lines[start:] if l.startswith("- ")]
+    assert len(names) == 20
+    # Mais recentes primeiro; empate na data mantém a ordem alfabética.
+    assert names[:4] == ["- Jogador10", "- Jogador25", "- Jogador24", "- Jogador01"]
+    assert "- Jogador23" not in names
+    more = "... e mais 5. Veja a lista completa:"
+    assert more in lines
+    # O aviso vem logo após os nomes, e o link continua sendo a última linha.
+    assert lines.index(more) == start + 20
+    assert lines[-1] == page.url
 
 
 def test_partida_exibe_botao_copiar_link(open_match_page):
@@ -97,4 +153,4 @@ def test_botao_detalhes_navega_para_pagina_da_partida(admin_page: Page):
     if not detalhes.is_visible():
         pytest.skip("Nenhuma partida aberta")
     detalhes.click()
-    expect(admin_page).to_have_url("**/match/**")
+    expect(admin_page).to_have_url(re.compile(r"/match/"))

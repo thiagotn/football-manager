@@ -536,6 +536,7 @@
   "match.share_confirmed_header_max": "Confirmados ({n}/{max}):",
   "match.share_declined": "No van ({n}):",
   "match.share_pending": "Pendientes ({n}):",
+  "match.share_pending_more": "... y {n} más. Mira la lista completa:",
   "match.vote_registered": "¡Voto registrado!",
   "match.vote_registered_desc": "{voted} de {eligible} jugador{plural} votaron",
   "match.vote_results_time": "Resultados: {time}",
