@@ -130,7 +130,8 @@
 
   let confirmed = $derived(match?.attendances.filter(a => a.status === 'confirmed') ?? []);
   let declined  = $derived(match?.attendances.filter(a => a.status === 'declined')  ?? []);
-  let pending   = $derived(match?.attendances.filter(a => a.status === 'pending')   ?? []);
+  // Pending players who played most recently in the group come first (page list and WhatsApp text).
+  let pending   = $derived(pickRecentPending<Attendance>(match?.attendances.filter(a => a.status === 'pending') ?? [], Infinity).shown);
   let absentMembers = $derived(
     groupMembers.filter(mb => !match?.attendances.some(a => a.player.id === mb.player.id))
   );

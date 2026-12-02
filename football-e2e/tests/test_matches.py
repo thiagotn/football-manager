@@ -116,6 +116,11 @@ def test_compartilhar_whatsapp_limita_pendentes_e_prioriza_quem_jogou_recentemen
     page.reload()
     page.wait_for_load_state("networkidle")
 
+    # A lista "Aguardando" da página segue a mesma ordem, sem corte.
+    waiting = page.locator("span", has_text=re.compile(r"^Jogador\d{2}$"))
+    expect(waiting).to_have_count(25)
+    assert waiting.all_text_contents()[:4] == ["Jogador10", "Jogador25", "Jogador24", "Jogador01"]
+
     mp.share_whatsapp_button().click()
     page.wait_for_function("window.__shared.length > 0")
     url = page.evaluate("window.__shared[0]")
