@@ -67,8 +67,8 @@ Aurora (14 000 pontos somados).
   `static/astronave/` e ícones gerados de `scripts/icons/astronave{,-maskable}.svg`.
 - Token de cor `cosmos` no `tailwind.config.js`.
 - Chaves `astronave.*` em pt-BR, en e es.
-- `football-e2e/tests/test_astronave.py` — 19 testes: hub, abas, os dois modos de controle
-  (arraste, botões, teclado), tamanho da arena em cada modo, pausa, fim de partida com
+- `football-e2e/tests/test_astronave.py` — 20 testes: hub, abas, os dois modos de controle
+  (arraste, botões, teclado), tamanho da arena em cada modo, pausa, zoom bloqueado na partida, fim de partida com
   persistência, desafio do dia, naves e zerar estatísticas. Entrou no `games.yml`.
 
 ## Fora do escopo

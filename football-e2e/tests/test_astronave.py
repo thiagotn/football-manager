@@ -19,7 +19,7 @@ import os
 import urllib.request
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 
 GAMES_BASE_URL = os.getenv("GAMES_BASE_URL", "http://localhost:4173").rstrip("/")
 STORAGE_KEY = "games_astronave"
@@ -270,6 +270,59 @@ def test_pausa_congela_e_deixa_trocar_os_controles(astronave: Page):
     expect(astronave.get_by_text("Pausado")).to_have_count(0)
     expect(astronave.get_by_role("button", name="Atirar", exact=True)).to_be_visible()
     assert _saved(astronave)["settings"]["controls"] == "pad"
+
+
+# ── Zoom ──────────────────────────────────────────────────────────────────────
+
+
+def _pinch_out(page: Page, cdp, x: float, y: float) -> None:
+    """Pinça de verdade: dois toques se afastando a partir de (x, y)."""
+
+    def touch(kind: str, half: float | None) -> None:
+        points = [] if half is None else [{"x": x - half, "y": y, "id": 0}, {"x": x + half, "y": y, "id": 1}]
+        cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+    touch("touchStart", 20)
+    for step in range(1, 12):
+        touch("touchMove", 20 + step * 12)
+        page.wait_for_timeout(16)
+    touch("touchEnd", None)
+    page.wait_for_timeout(300)
+
+
+def test_pinca_nao_da_zoom_na_partida(browser: Browser):
+    """Com zoom a página ganhava barras de rolagem e não havia como desfazer dentro do jogo."""
+    context = browser.new_context(viewport=PHONE, has_touch=True, is_mobile=True)
+    try:
+        page = _open(context.new_page())
+        cdp = context.new_cdp_session(page)
+        scale = "() => visualViewport.scale"
+
+        # Nas abas o zoom é permitido (acessibilidade) — e é o pior caso: entrar já ampliado.
+        _pinch_out(page, cdp, 206, 500)
+        assert page.evaluate(scale) > 1.5
+
+        page.evaluate(
+            "() => [...document.querySelectorAll('button')]"
+            ".find((b) => b.textContent.includes('Nova partida')).click()"
+        )
+        expect(_board(page)).to_be_visible()
+        # Entrar na partida desfaz o zoom…
+        page.wait_for_function("() => visualViewport.scale === 1")
+        # …e a pinça não amplia mais, nem no placar nem na arena.
+        _pinch_out(page, cdp, 206, 40)
+        assert page.evaluate(scale) == 1
+        _pinch_out(page, cdp, 206, 400)
+        assert page.evaluate(scale) == 1
+        assert page.evaluate("() => document.scrollingElement.scrollWidth <= innerWidth")
+
+        # Saindo, o viewport volta ao que era.
+        page.get_by_role("button", name="Sair").first.tap()
+        expect(page.get_by_role("button", name="Nova partida")).to_be_visible()
+        viewport = page.locator("meta[name='viewport']").get_attribute("content")
+        assert "user-scalable" not in viewport
+    finally:
+        context.close()
 
 
 # ── Fim de partida ────────────────────────────────────────────────────────────

@@ -297,6 +297,24 @@
     return () => document.removeEventListener('visibilitychange', onHide);
   });
 
+  /**
+   * Na partida a página não pode dar zoom: com os dedos correndo pela tela, uma
+   * pinça ou um toque duplo fora da arena ampliava tudo, aparecia barra de
+   * rolagem dos dois lados e não havia como desfazer sem sair do jogo. O
+   * `touch-action: none` da casca impede o gesto; trocar o `viewport` também
+   * desfaz um zoom que já estivesse aplicado. Nas abas o zoom volta a valer.
+   */
+  $effect(() => {
+    if (screen !== 'game') return;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!meta) return;
+    const before = meta.content;
+    meta.content = `${before}, minimum-scale=1, maximum-scale=1, user-scalable=no`;
+    return () => {
+      meta.content = before;
+    };
+  });
+
   // ── Entrada ───────────────────────────────────────────────────────────────
 
   /** O que o engine lê a cada passo; montado a partir do que está apertado. */
@@ -515,7 +533,10 @@
   </p>
 {/snippet}
 
-<div class="astronave fixed inset-0 z-50 flex flex-col overflow-hidden bg-ink text-white">
+<div
+  class="astronave fixed inset-0 z-50 flex flex-col overflow-hidden overscroll-none bg-ink text-white
+    {screen === 'game' ? 'touch-none select-none' : ''}"
+>
   {#if screen === 'game'}
     <!-- ── Partida ───────────────────────────────────────────────────── -->
     <div class="pointer-events-none absolute inset-0 bg-cosmos"></div>

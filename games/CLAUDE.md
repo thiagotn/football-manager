@@ -118,6 +118,7 @@
 - Dois sorteios no estado: `rng` decide o que nasce (igual para todos no desafio do dia) e `rngDrop` decide os prêmios
 - Modo `touch`: arraste **relativo** (a nave anda o tanto que o dedo anda, de onde estava) e o dedo na tela atira. Modo `pad`: botões com `setPointerCapture`, valem enquanto o dedo está em cima. O modo troca nos Ajustes ou na pausa
 - Nada se mexe antes do primeiro comando (`started`); `visibilitychange` pausa
+- **Sem zoom na partida**: a casca fica `touch-none` e o `<meta viewport>` ganha `maximum-scale=1, user-scalable=no` enquanto `screen === 'game'` (volta ao normal nas abas). Sem isso, uma pinça fora da arena ampliava a página, apareciam barras de rolagem e não havia como desfazer dentro do jogo; trocar o `viewport` também desfaz um zoom que já vinha aplicado
 - E2E lê a arena por `[data-board]` (`data-ship-x`, `data-fired`, `data-started`, `data-controls`), `data-testid="score"` e `data-testid="lives"` (`data-lives`); os botões ficam em `[data-pad]`
 - Medido: parada e sem atirar, a nave dura ~19 s (6 a 60 s conforme a seed)
 
